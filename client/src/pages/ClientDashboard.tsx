@@ -8,7 +8,7 @@ import {
 
 interface Props { user: { id: number; name: string; email: string; role: string }; }
 interface Asset { id: number; name: string; symbol: string; quantity: number; avgPrice: number; currentPrice: number; color: string; }
-interface Portfolio { id: number; userId: number; initialValue: number; goal: number; note: string | null; projectionRate: number | null; customReturnPct: number | null; recurringWithdrawal: number | null; recurringWithdrawalSince: string | null; updatedAt: string; }
+interface Portfolio { id: number; userId: number; initialValue: number; goal: number; note: string | null; projectionRate: number | null; customReturnPct: number | null; recurringWithdrawal: number | null; recurringWithdrawalSince: string | null; projectionInitialValue: number | null; updatedAt: string; }
 interface Snapshot { id: number; portfolioId: number; month: string; value: number; cdi?: number | null; ibov?: number | null; dolar?: number | null; withdrawal?: number | null; }
 interface Projection { id: number; portfolioId: number; month: string; value: number; withdrawal?: number | null; note?: string | null; }
 
@@ -340,7 +340,7 @@ export default function ClientDashboard({ user }: Props) {
   const hasManualProjection = projections.length > 0;
   const projectionData = useMemo(() => {
     if (projections.length > 0) {
-      return [...projections]
+      const monthlyPoints = [...projections]
         .sort((a, b) => a.month.localeCompare(b.month))
         .map(p => {
           const [, mm] = p.month.split("-");
@@ -351,6 +351,16 @@ export default function ClientDashboard({ user }: Props) {
             withdrawal: p.withdrawal ?? 0,
           };
         });
+      // Saldo inicial da expectativa (definido pelo admin) vira o primeiro
+      // ponto do gráfico, dando uma origem para a linha em vez de um único
+      // ponto solto quando há apenas um mês lançado.
+      if (portfolio?.projectionInitialValue != null) {
+        return [
+          { label: "Início", projected: portfolio.projectionInitialValue, withdrawal: 0 },
+          ...monthlyPoints,
+        ];
+      }
+      return monthlyPoints;
     }
     const rate = (portfolio?.projectionRate ?? 1) / 100; // monthly rate as decimal
     // Base: latest snapshot value, or total
@@ -362,7 +372,7 @@ export default function ClientDashboard({ user }: Props) {
       projected: parseFloat((base * Math.pow(1 + rate, i + 1)).toFixed(2)),
       withdrawal: 0,
     }));
-  }, [projections, portfolio?.projectionRate, latestSnapshot, total]);
+  }, [projections, portfolio?.projectionRate, portfolio?.projectionInitialValue, latestSnapshot, total]);
 
   if (isLoading) return (
     <div className="h-screen flex items-center justify-center bg-background">

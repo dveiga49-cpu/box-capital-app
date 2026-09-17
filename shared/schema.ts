@@ -30,6 +30,7 @@ export const portfolios = sqliteTable("portfolios", {
   customReturnPct:  real("custom_return_pct"),           // manual override for Rentabilidade Total
   recurringWithdrawal:      real("recurring_withdrawal"),           // monthly recurring withdrawal amount (R$), null = not configured
   recurringWithdrawalSince: text("recurring_withdrawal_since"),      // month ("YYYY-MM") from which the recurring withdrawal applies
+  projectionInitialValue: real("projection_initial_value"),          // saldo inicial da expectativa — ponto de partida do gráfico de Projeção (null = gráfico começa direto no 1º mês lançado)
   updatedAt:        text("updated_at").notNull().default(new Date().toISOString()),
 });
 

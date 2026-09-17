@@ -5,7 +5,7 @@ import { useLocation } from "wouter";
 interface Props { user: { id: number; name: string; email: string; role: string }; }
 interface Client { id: number; name: string; email: string; phone: string | null; active: boolean; createdAt: string; }
 interface Asset { id: number; portfolioId: number; name: string; symbol: string; quantity: number; avgPrice: number; currentPrice: number; color: string; }
-interface Portfolio { id: number; userId: number; initialValue: number; goal: number; note: string | null; projectionRate: number | null; customReturnPct: number | null; recurringWithdrawal: number | null; recurringWithdrawalSince: string | null; }
+interface Portfolio { id: number; userId: number; initialValue: number; goal: number; note: string | null; projectionRate: number | null; customReturnPct: number | null; recurringWithdrawal: number | null; recurringWithdrawalSince: string | null; projectionInitialValue: number | null; }
 interface Snapshot { id: number; portfolioId: number; month: string; value: number; cdi?: number | null; ibov?: number | null; dolar?: number | null; withdrawal?: number | null; }
 interface Projection { id: number; portfolioId: number; month: string; value: number; withdrawal?: number | null; note?: string | null; }
 interface PortfolioData { portfolio: Portfolio; assets: Asset[]; snapshots: Snapshot[]; projections: Projection[]; }
@@ -695,6 +695,7 @@ function EditPortfolioModal({ portfolio, onClose, onSuccess }: { portfolio: Port
   const [customReturnPct, setCustomReturnPct] = useState(portfolio.customReturnPct != null ? String(portfolio.customReturnPct) : "");
   const [recurringWithdrawal, setRecurringWithdrawal] = useState(portfolio.recurringWithdrawal != null ? String(portfolio.recurringWithdrawal) : "");
   const [recurringSince, setRecurringSince] = useState(portfolio.recurringWithdrawalSince ?? "");
+  const [projectionInitialValue, setProjectionInitialValue] = useState(portfolio.projectionInitialValue != null ? String(portfolio.projectionInitialValue) : "");
   const [err, setErr] = useState(""); const [loading, setLoading] = useState(false);
 
   async function submit(e: React.FormEvent) {
@@ -705,6 +706,7 @@ function EditPortfolioModal({ portfolio, onClose, onSuccess }: { portfolio: Port
     const body: any = { initialValue: parseFloat(initialValue), goal: parseFloat(goal), note, projectionRate: parseFloat(projectionRate) || 1 };
     if (customReturnPct.trim() !== "") body.customReturnPct = parseFloat(customReturnPct);
     else body.customReturnPct = null;
+    body.projectionInitialValue = projectionInitialValue.trim() !== "" ? parseFloat(projectionInitialValue) : null;
     if (recurringWithdrawal.trim() !== "") { body.recurringWithdrawal = parseFloat(recurringWithdrawal); body.recurringWithdrawalSince = recurringSince; }
     else { body.recurringWithdrawal = null; body.recurringWithdrawalSince = null; }
     const r = await fetch(`/api/portfolio/${portfolio.id}`, {
@@ -733,6 +735,12 @@ function EditPortfolioModal({ portfolio, onClose, onSuccess }: { portfolio: Port
           <p className="text-[10px] text-muted-foreground/60 mt-1.5">
             Equivale a ~{((Math.pow(1 + (parseFloat(projectionRate) || 1) / 100, 12) - 1) * 100).toFixed(1)}% ao ano. Cada cliente pode ter uma taxa diferente.
           </p>
+          <div className="mt-3">
+            <Field label="Saldo inicial da expectativa (R$)" value={projectionInitialValue} onChange={setProjectionInitialValue} placeholder="Ex: 4801" type="number" />
+            <p className="text-[10px] text-muted-foreground/60 mt-1.5">
+              Ponto de partida do gráfico "Projeção 2026" quando a expectativa é lançada manualmente (mês a mês ou Ano Completo). Sem isso, o gráfico começa direto no 1º mês lançado e pode aparecer só como um ponto solto. Deixe em branco para não exibir ponto de partida.
+            </p>
+          </div>
         </div>
         <div className="pt-2 border-t border-border">
           <p className="text-[11px] text-muted-foreground mb-2 font-medium">Rentabilidade Total (Visão Geral)</p>
