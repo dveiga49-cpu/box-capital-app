@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useState, useMemo, useRef } from "react";
 import {
-  ResponsiveContainer, AreaChart, Area, LineChart, Line,
+  ResponsiveContainer, AreaChart, Area, LineChart, Line, BarChart, Bar, LabelList,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine
 } from "recharts";
 
@@ -699,6 +699,29 @@ export default function ClientDashboard({ user }: Props) {
 
               {annualData.length > 0 ? (
                 <>
+                  {annualData.length === 1 ? (
+                  <ResponsiveContainer width="100%" height={320}>
+                    <BarChart data={annualData} margin={{ top: 24, right: 20, bottom: 0, left: 0 }} barGap={6} barCategoryGap="30%">
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" vertical={false} />
+                      <XAxis dataKey="year" tick={{ fill: "#6b7280", fontSize: 11 }} axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fill: "#6b7280", fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={v => v + "%"} width={50} />
+                      <Tooltip content={<BenchmarkTooltip />} cursor={{ fill: "rgba(255,255,255,0.03)" }} />
+                      <Legend wrapperStyle={{ fontSize: 11, paddingTop: 16, color: "#9ca3af" }} iconType="circle" iconSize={8} />
+                      <ReferenceLine y={0} stroke="rgba(255,255,255,0.1)" />
+                      {[
+                        ["boxReal", "Box Capital", "#C9A84C"],
+                        ["cdi", "CDI", "#3fcf8e"],
+                        ["ibov", "IBOVESPA", "#60a5fa"],
+                        ["poupanca", "Poupança", "#a78bfa"],
+                        ["inflacao", "Inflação", "#fb7185"],
+                      ].map(([k, n, c]) => (
+                        <Bar key={k} dataKey={k} name={n} fill={c} radius={[4, 4, 0, 0]} maxBarSize={48}>
+                          <LabelList dataKey={k} position="top" formatter={(v: any) => (v != null ? Number(v).toFixed(1) + "%" : "")} style={{ fill: c, fontSize: 10, fontWeight: 600 }} />
+                        </Bar>
+                      ))}
+                    </BarChart>
+                  </ResponsiveContainer>
+                  ) : (
                   <ResponsiveContainer width="100%" height={320}>
                     <LineChart data={annualData} margin={{ top: 10, right: 20, bottom: 0, left: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
@@ -789,6 +812,7 @@ export default function ClientDashboard({ user }: Props) {
                       />
                     </LineChart>
                   </ResponsiveContainer>
+                  )}
 
                   {/* Annual table */}
                   <div className="mt-5 overflow-x-auto">
