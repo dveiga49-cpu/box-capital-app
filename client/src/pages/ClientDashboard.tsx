@@ -54,13 +54,13 @@ function labelMonth(m: string) {
 
 // Aggregate snapshots by year: pick December (or last available month) for patrimony
 // Sum all withdrawals within the year
-function buildAnnualData(snapshots: Snapshot[], initialValue: number) {
+function buildAnnualData(snapshots: Snapshot[], initialValue: number, includeCurrent = false) {
   if (!snapshots.length) return [];
   const currentYear = String(new Date().getFullYear());
   const byYear: Record<string, Snapshot[]> = {};
   for (const s of snapshots) {
     const yr = s.month.slice(0, 4);
-    if (yr >= currentYear) continue; // exclude current year — no closed result yet
+    if (includeCurrent ? yr > currentYear : yr >= currentYear) continue; // exclude current year — no closed result yet
     if (!byYear[yr]) byYear[yr] = [];
     byYear[yr].push(s);
   }
@@ -302,14 +302,16 @@ export default function ClientDashboard({ user }: Props) {
 
   // annualData: excludes current year — no closed result yet
   const annualData = useMemo(() => buildAnnualData(snapshots, initialValue), [snapshots, initialValue]);
+  // returnData: same as annualData but includes the current year (used only by the Retorno Anual vs. Benchmarks chart)
+  const returnData = useMemo(() => buildAnnualData(snapshots, initialValue, true).map(d => ({ ...d, boxReal: d.boxReal ?? d.boxPct })), [snapshots, initialValue]);
 
   // Fallback for newer clients without 2+ closed years yet: chart real monthly history instead
   const monthlySeries = useMemo(() => buildMonthlySeries(snapshots), [snapshots]);
-  const useMonthlyFallback = annualData.length <= 1 && monthlySeries.length > 1;
-  const patrimonyChartData = useMonthlyFallback ? monthlySeries : annualData;
+  const useMonthlyFallback = returnData.length <= 1 && monthlySeries.length > 1;
+  const patrimonyChartData = useMonthlyFallback ? monthlySeries : returnData;
 
   // Last year benchmark comparison
-  const lastAnnual = annualData[annualData.length - 1];
+  const lastAnnual = returnData[returnData.length - 1];
 
   // Initialize goal input from portfolio data
   if (portfolio && !goalInitialized.current) {
@@ -321,15 +323,15 @@ export default function ClientDashboard({ user }: Props) {
   const boxRealAccumPct = useMemo(() => {
     // If admin set a custom value, use it directly
     if (portfolio?.customReturnPct != null) return portfolio.customReturnPct;
-    // Otherwise compound real Box Capital returns (excludes current year via annualData)
-    if (!annualData.length) return null;
+    // Otherwise compound real Box Capital returns (excludes current year via returnData)
+    if (!returnData.length) return null;
     let acc = 1;
-    for (const d of annualData) {
+    for (const d of returnData) {
       const r = d.boxReal ?? d.boxPct;
       acc *= (1 + r / 100);
     }
     return parseFloat(((acc - 1) * 100).toFixed(2));
-  }, [annualData, portfolio?.customReturnPct]);
+  }, [returnData, portfolio?.customReturnPct]);
 
   // ── Projeção (expectativa) ─────────────────────────────────
   // Prioridade: se o assessor lançou expectativa mês a mês manualmente
@@ -553,10 +555,10 @@ export default function ClientDashboard({ user }: Props) {
                   </p>
                 </div>
                 <span className="text-[10px] bg-yellow-500/10 text-gold px-2.5 py-1 rounded-full font-semibold">
-                  {useMonthlyFallback ? `${monthlySeries.length} meses` : `${annualData.length} anos`}
+                  {useMonthlyFallback ? `${monthlySeries.length} meses` : `${returnData.length} anos`}
                 </span>
               </div>
-              {(annualData.length > 1 || useMonthlyFallback) ? (
+              {(returnData.length > 1 || useMonthlyFallback) ? (
                 <ResponsiveContainer width="100%" height={240}>
                   <AreaChart data={patrimonyChartData} margin={{ top: 24, right: 16, bottom: 0, left: 0 }}>
                     <defs>
@@ -697,11 +699,11 @@ export default function ClientDashboard({ user }: Props) {
                 </p>
               </div>
 
-              {annualData.length > 0 ? (
+              {returnData.length > 0 ? (
                 <>
-                  {annualData.length === 1 ? (
+                  {returnData.length <= 2 ? (
                   <ResponsiveContainer width="100%" height={320}>
-                    <BarChart data={annualData} margin={{ top: 24, right: 20, bottom: 0, left: 0 }} barGap={6} barCategoryGap="30%">
+                    <BarChart data={returnData} margin={{ top: 24, right: 20, bottom: 0, left: 0 }} barGap={6} barCategoryGap="30%">
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" vertical={false} />
                       <XAxis dataKey="year" tick={{ fill: "#6b7280", fontSize: 11 }} axisLine={false} tickLine={false} />
                       <YAxis tick={{ fill: "#6b7280", fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={v => v + "%"} width={50} />
@@ -723,7 +725,7 @@ export default function ClientDashboard({ user }: Props) {
                   </ResponsiveContainer>
                   ) : (
                   <ResponsiveContainer width="100%" height={320}>
-                    <LineChart data={annualData} margin={{ top: 10, right: 20, bottom: 0, left: 0 }}>
+                    <LineChart data={returnData} margin={{ top: 10, right: 20, bottom: 0, left: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
                       <XAxis
                         dataKey="year"
@@ -745,7 +747,7 @@ export default function ClientDashboard({ user }: Props) {
                         iconSize={8}
                       />
                       <ReferenceLine y={0} stroke="rgba(255,255,255,0.1)" strokeDasharray="4 4" />
-                      {annualData.filter(d => d.withdrawal).map(d => (
+                      {returnData.filter(d => d.withdrawal).map(d => (
                         <ReferenceLine
                           key={d.year}
                           x={d.year}
@@ -827,7 +829,7 @@ export default function ClientDashboard({ user }: Props) {
                         </tr>
                       </thead>
                       <tbody>
-                        {annualData.map((d, i) => {
+                        {returnData.map((d, i) => {
                           const boxVal = d.boxReal ?? d.boxPct;
                           const vsCdi = d.cdi != null ? boxVal - d.cdi : null;
                           return (
