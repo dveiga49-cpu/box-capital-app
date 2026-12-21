@@ -364,6 +364,40 @@ export function registerRoutes(httpServer: Server, app: Express) {
     res.json(updated);
   });
 
+  // Cliente edita a PRÓPRIA expectativa (projeção) — somente o portfólio do usuário logado.
+  app.put("/api/client/projection", requireAuth, async (req, res) => {
+    const portfolio = await storage.getPortfolioByUserId(req.session.userId!);
+    if (!portfolio) return res.status(404).json({ error: "Portfólio não encontrado" });
+    const { initialValue, rows } = req.body ?? {};
+    if (!Array.isArray(rows) || rows.length > 24) return res.status(400).json({ error: "Dados inválidos" });
+    const clean: { month: string; value: number | null }[] = [];
+    for (const row of rows) {
+      const month = String(row?.month ?? "");
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ error: "Mês inválido" });
+      const raw = row?.value;
+      if (raw === undefined || raw === null || raw === "") { clean.push({ month, value: null }); continue; }
+      const v = Number(raw);
+      if (!isFinite(v) || v < 0 || v > 1e12) return res.status(400).json({ error: "Valor inválido" });
+      clean.push({ month, value: v });
+    }
+    let iv: number | null | undefined = undefined;
+    if (initialValue !== undefined) {
+      if (initialValue === null || initialValue === "") iv = null;
+      else {
+        iv = Number(initialValue);
+        if (!isFinite(iv) || iv < 0 || iv > 1e12) return res.status(400).json({ error: "Saldo inicial inválido" });
+      }
+    }
+    const existing = await storage.getProjectionsByPortfolioId(portfolio.id);
+    for (const c of clean) {
+      const found = existing.find(p => p.month === c.month);
+      if (c.value === null) { if (found) await storage.deleteProjection(found.id); continue; }
+      await storage.upsertProjection({ portfolioId: portfolio.id, month: c.month, value: c.value, withdrawal: found?.withdrawal ?? 0, note: found?.note ?? null } as any);
+    }
+    if (iv !== undefined) await storage.updatePortfolio(portfolio.id, { projectionInitialValue: iv } as any);
+    res.json({ ok: true });
+  });
+
   // ── SNAPSHOTS (admin only) ─────────────────────────────
   app.post("/api/portfolio/:portfolioId/snapshots", requireAdmin, async (req, res) => {
     const portfolioId = parseInt(req.params.portfolioId);
