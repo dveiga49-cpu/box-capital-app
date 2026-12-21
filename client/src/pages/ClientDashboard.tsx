@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
+import PerformanceHistory from "@/components/PerformanceHistory";
 import { useState, useMemo, useRef } from "react";
 import {
   ResponsiveContainer, AreaChart, Area, LineChart, Line, BarChart, Bar, LabelList,
@@ -30,6 +31,7 @@ const BOX_CAPITAL_RETURNS: Record<string, { box: number; cdi: number; ibov: numb
   "2023": { box: 41.50, cdi: 11.58, ibov:  17.29, poupanca: 8.26, inflacao: 3.75 },
   "2024": { box: 144.00, cdi: 11.25, ibov: -3.70, poupanca: 6.17, inflacao: 4.76 },
   "2025": { box: 55.00, cdi: 15.00, ibov:  29.35, poupanca: 8.04, inflacao: 4.68 },
+  "2026": { box: 34.46, cdi: 13.65, ibov:   7.81, poupanca: 8.50, inflacao: 4.63 },
 };
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -250,7 +252,7 @@ export default function ClientDashboard({ user }: Props) {
   const [, nav] = useLocation();
   const qc = useQueryClient();
   const [hidden, setHidden] = useState(false);
-  const [activeTab, setActiveTab] = useState<"overview" | "benchmark" | "dados">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "benchmark" | "historico" | "dados">("overview");
 
   // Profile form state
   const [profileName, setProfileName] = useState(user.name);
@@ -430,6 +432,7 @@ export default function ClientDashboard({ user }: Props) {
           {([
             { key: "overview",  label: "Visão Geral" },
             { key: "benchmark", label: "Comparativo" },
+            { key: "historico", label: "Histórico de desempenho" },
             { key: "dados",     label: "Dados" },
           ] as const).map(t => (
             <button
@@ -1028,6 +1031,9 @@ export default function ClientDashboard({ user }: Props) {
             </div>
           </div>
         )}
+
+        {/* ══════════════════ TAB: HISTÓRICO DE DESEMPENHO ══════════════════ */}
+        {activeTab === "historico" && <PerformanceHistory />}
 
         {/* ══════════════════ TAB: DADOS ══════════════════ */}
         {activeTab === "dados" && (
