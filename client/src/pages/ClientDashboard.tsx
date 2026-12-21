@@ -508,7 +508,7 @@ export default function ClientDashboard({ user }: Props) {
             {/* KPI row */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <KpiCard
-                label="Rentabilidade Total"
+                label="Crescimento Total"
                 value={boxRealAccumPct != null ? fmtPct(boxRealAccumPct) : fmtPct(gainPct)}
                 sub="acumulada no período (dados reais)"
                 positive={(boxRealAccumPct ?? gainPct) >= 0}
