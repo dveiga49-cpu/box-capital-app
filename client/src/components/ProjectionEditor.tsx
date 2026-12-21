@@ -35,23 +35,34 @@ export default function ProjectionEditor({
 }) {
   const monthKey = (i: number) => `${year}-${String(i + 1).padStart(2, "0")}`;
   const [start, setStart] = useState(toInput(initialValue ?? (baseValue > 0 ? baseValue : null)));
-  const [vals, setVals] = useState<string[]>(
-    MONTHS.map((_, i) => toInput(projections.find(p => p.month === monthKey(i))?.value))
-  );
   const [rate, setRate] = useState(String(defaultRate).replace(".", ","));
+  const [vals, setVals] = useState<string[]>(() => {
+    const existing = MONTHS.map((_, i) => toInput(projections.find(p => p.month === monthKey(i))?.value));
+    if (existing.some(x => x !== "")) return existing;
+    // sem projeção lançada: já mostra a prévia automática (só grava ao salvar)
+    return compute(toInput(initialValue ?? (baseValue > 0 ? baseValue : null)), String(defaultRate).replace(".", ",")) ?? existing;
+  });
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
 
-  function autoFill() {
-    const r = parseNum(rate);
-    const base = parseNum(start);
-    if (isNaN(r) || isNaN(base) || base <= 0) {
-      setErr("Informe o saldo inicial e a rentabilidade mensal (%) para preencher.");
-      return;
-    }
-    setErr("");
+  // Preenchimento automático: calcula os 12 meses (juros compostos) a partir do
+  // saldo inicial e da % mensal. Roda sozinho sempre que um dos dois muda.
+  function compute(startStr: string, rateStr: string): string[] | null {
+    const r = parseNum(rateStr);
+    const base = parseNum(startStr);
+    if (isNaN(r) || isNaN(base) || base <= 0) return null;
     let cur = base;
-    setVals(MONTHS.map(() => { cur = cur * (1 + r / 100); return cur.toFixed(2); }));
+    return MONTHS.map(() => { cur = cur * (1 + r / 100); return cur.toFixed(2); });
+  }
+  function onStartChange(v: string) {
+    setStart(v);
+    const f = compute(v, rate);
+    if (f) { setVals(f); setErr(""); }
+  }
+  function onRateChange(v: string) {
+    setRate(v);
+    const f = compute(start, v);
+    if (f) { setVals(f); setErr(""); }
   }
 
   async function save(clear = false) {
@@ -100,16 +111,13 @@ export default function ProjectionEditor({
         </p>
 
         <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Saldo inicial (R$)</label>
-        <input className={input + " mt-1 mb-3"} style={inputStyle} inputMode="decimal" value={start} onChange={e => setStart(e.target.value)} placeholder="Ex.: 57644" />
+        <input className={input + " mt-1 mb-3"} style={inputStyle} inputMode="decimal" value={start} onChange={e => onStartChange(e.target.value)} placeholder="Ex.: 57644" />
 
         <div className="flex items-end gap-2 mb-4 p-3 rounded-xl" style={{ background: "rgba(96,165,250,0.07)", border: "1px solid rgba(96,165,250,0.15)" }}>
           <div className="flex-1">
-            <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Rentabilidade mensal (%)</label>
-            <input className={input + " mt-1"} style={inputStyle} inputMode="decimal" value={rate} onChange={e => setRate(e.target.value)} />
+            <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Rentabilidade mensal (%) — preenche os meses sozinho</label>
+            <input className={input + " mt-1"} style={inputStyle} inputMode="decimal" value={rate} onChange={e => onRateChange(e.target.value)} />
           </div>
-          <button onClick={autoFill} className="px-3 py-2 rounded-lg text-xs font-semibold text-blue-300 border border-blue-500/40 hover:bg-blue-500/10 whitespace-nowrap">
-            Preencher meses
-          </button>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
