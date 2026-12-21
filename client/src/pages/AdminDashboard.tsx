@@ -743,7 +743,7 @@ function EditPortfolioModal({ portfolio, onClose, onSuccess }: { portfolio: Port
           </div>
         </div>
         <div className="pt-2 border-t border-border">
-          <p className="text-[11px] text-muted-foreground mb-2 font-medium">Rentabilidade Total (Visão Geral)</p>
+          <p className="text-[11px] text-muted-foreground mb-2 font-medium">Crescimento Total (Visão Geral)</p>
           <Field
             label="Valor manual % (deixe em branco para cálculo automático)"
             value={customReturnPct}
