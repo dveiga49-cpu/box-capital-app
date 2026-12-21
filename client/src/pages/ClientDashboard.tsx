@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import PerformanceHistory from "@/components/PerformanceHistory";
+import ProjectionEditor from "@/components/ProjectionEditor";
 import { useState, useMemo, useRef } from "react";
 import {
   ResponsiveContainer, AreaChart, Area, LineChart, Line, BarChart, Bar, LabelList,
@@ -271,6 +272,7 @@ export default function ClientDashboard({ user }: Props) {
   const [goalMsg, setGoalMsg] = useState("");
   const [goalErr, setGoalErr] = useState("");
   const goalInitialized = useRef(false);
+  const [showProjEdit, setShowProjEdit] = useState(false);
 
   const { data, isLoading } = useQuery<{ portfolio: Portfolio; assets: Asset[]; snapshots: Snapshot[]; projections: Projection[] }>({
     queryKey: ["/api/portfolio", user.id],
@@ -615,6 +617,12 @@ export default function ClientDashboard({ user }: Props) {
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" strokeWidth="2"><path d="M2 12h20M12 2l10 10-10 10"/></svg>
                       Projeção 2026
                       <span className="text-[9px] font-bold uppercase tracking-wider text-blue-300 bg-blue-500/15 border border-blue-500/30 rounded-full px-2 py-0.5">Expectativa</span>
+                      <button
+                        onClick={() => setShowProjEdit(true)}
+                        className="text-[10px] font-semibold text-blue-300 border border-blue-500/40 rounded-full px-2.5 py-0.5 hover:bg-blue-500/10 transition-all"
+                      >
+                        Editar
+                      </button>
                     </h3>
                   </div>
                   <div className="text-right">
@@ -1034,6 +1042,18 @@ export default function ClientDashboard({ user }: Props) {
 
         {/* ══════════════════ TAB: HISTÓRICO DE DESEMPENHO ══════════════════ */}
         {activeTab === "historico" && <PerformanceHistory />}
+
+        {showProjEdit && (
+          <ProjectionEditor
+            year="2026"
+            projections={projections}
+            initialValue={portfolio?.projectionInitialValue ?? null}
+            baseValue={latestSnapshot?.value ?? total}
+            defaultRate={portfolio?.projectionRate ?? 1}
+            onClose={() => setShowProjEdit(false)}
+            onSaved={() => qc.invalidateQueries({ queryKey: ["/api/portfolio", user.id] })}
+          />
+        )}
 
         {/* ══════════════════ TAB: DADOS ══════════════════ */}
         {activeTab === "dados" && (
